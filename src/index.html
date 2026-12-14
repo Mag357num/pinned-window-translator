@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>翻译工具界面原型</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #eaf0f7;
+      --panel: #fbfcfe;
+      --ink: #172131;
+      --muted: #7d899a;
+      --line: #e3e9f1;
+      --soft: #f1f5f9;
+      --accent: #2563eb;
+      --accent-soft: #eaf1ff;
+      --shadow: 0 28px 70px rgba(35, 53, 79, .16), 0 3px 12px rgba(35, 53, 79, .06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 18% 15%, rgba(255, 255, 255, .75), transparent 28%),
+        linear-gradient(145deg, #eff4fa 0%, var(--canvas) 100%);
+      color: var(--ink);
+      font-family: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+
+    .window {
+      width: min(392px, calc(100vw - 28px));
+      height: min(680px, calc(100vh - 28px));
+      min-height: 560px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: rgba(251, 252, 254, .96);
+      border: 1px solid rgba(255, 255, 255, .8);
+      border-radius: 26px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-height: 46px;
+      padding: 10px 16px 4px;
+    }
+
+    .top-actions { display: flex; gap: 6px; }
+
+    .icon-button {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: #8a97aa;
+      transition: .18s ease;
+    }
+
+    .icon-button:hover { background: var(--soft); color: var(--ink); }
+    .icon-button.active { background: var(--accent-soft); color: var(--accent); }
+
+    .content {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 0 12px 12px;
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .88);
+    }
+
+    .input-section { flex: 0 0 220px; }
+    .output-section { flex: 1 1 auto; overflow: hidden; }
+
+    .output-toolbar {
+      display: flex;
+      justify-content: flex-end;
+      min-height: 30px;
+      margin-bottom: 2px;
+    }
+
+    .mode {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 650;
+    }
+
+    .mode::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .10);
+    }
+
+    textarea {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      resize: none;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 22px;
+      font-weight: 560;
+      line-height: 1.42;
+      letter-spacing: -.025em;
+    }
+
+    textarea::placeholder { color: #b7c0cc; }
+
+    .input-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 10px;
+    }
+
+    .action-row { display: flex; align-items: center; gap: 7px; }
+
+    .ghost-button, .primary-button {
+      height: 34px;
+      border-radius: 10px;
+      padding: 0 12px;
+      font-size: 11px;
+      font-weight: 680;
+      transition: .18s ease;
+    }
+
+    .ghost-button {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: #68778b;
+    }
+
+    .ghost-button:hover { border-color: #c9d5e5; color: var(--ink); }
+
+    .primary-button {
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 7px 14px rgba(37, 99, 235, .20);
+    }
+
+    .primary-button:hover { background: #1d4ed8; transform: translateY(-1px); }
+
+    .result-scroll { min-height: 0; overflow: auto; padding-right: 2px; }
+    .result-scroll::-webkit-scrollbar { width: 4px; }
+    .result-scroll::-webkit-scrollbar-thumb { background: #d5deea; border-radius: 99px; }
+
+    .word-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 13px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .word { font-size: 29px; font-weight: 750; letter-spacing: -.045em; }
+    .phonetic { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .pos { margin-top: 7px; color: var(--accent); font-size: 10px; font-weight: 750; }
+
+    .copy-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 9px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #fff;
+      color: #8794a6;
+      font-size: 10px;
+    }
+
+    .copy-button:hover { color: var(--accent); border-color: #cbd9ef; }
+
+    .meaning {
+      padding: 13px 0 0;
+    }
+
+    .meaning-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 730;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .meaning-title span {
+      display: inline-grid;
+      place-items: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 6px;
+      background: var(--soft);
+      color: #627185;
+      font-size: 9px;
+    }
+
+    .meaning-text {
+      margin-top: 8px;
+      color: #364356;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .example {
+      margin-top: 12px;
+      padding: 11px 12px;
+      border-radius: 11px;
+      background: #f6f8fb;
+    }
+
+    .example-en { color: #344155; font-size: 12px; line-height: 1.5; }
+    .example-zh { margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 13px; }
+    .chip { padding: 6px 8px; border-radius: 7px; background: var(--soft); color: #6c7a8f; font-size: 10px; }
+
+    .note {
+      display: flex;
+      gap: 7px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      color: #718096;
+      font-size: 10px;
+      line-height: 1.55;
+    }
+
+    .copy-button.copied { color: var(--success, #23a26d); border-color: #ccebdd; }
+    .empty { color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+    @media (max-height: 620px) {
+      .window { min-height: 0; height: calc(100vh - 16px); }
+      .input-section { flex-basis: 205px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="window" aria-label="翻译工具原型">
+    <header class="titlebar">
+      <div class="top-actions">
+        <button class="icon-button active" id="pinButton" type="button" aria-label="取消置顶" title="已置顶">⌃</button>
+        <button class="icon-button" type="button" aria-label="打开设置" title="设置">⚙</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <section class="section input-section">
+        <textarea id="inputText" spellcheck="false" aria-label="输入需要翻译的内容" placeholder="输入单词或段落">abandon</textarea>
+        <div class="input-footer">
+          <span class="mode" id="modeBadge">英文词典</span>
+          <div class="action-row">
+            <button class="ghost-button" id="clearButton" type="button">清空</button>
+            <button class="primary-button" id="translateButton" type="button">翻译 <span aria-hidden="true">↗</span></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section output-section">
+        <div class="output-toolbar">
+          <button class="copy-button" id="copyButton" type="button">▣ 复制</button>
+        </div>
+        <div class="result-scroll" id="resultArea">
+          <div class="word-row">
+            <div>
+              <div class="word">abandon</div>
+              <div class="phonetic">/əˈbændən/</div>
+              <div class="pos">verb · 动词</div>
+            </div>
+          </div>
+          <div class="meaning">
+            <div class="meaning-title"><span>1</span> 常用含义</div>
+            <div class="meaning-text">放弃某个计划、尝试或责任，也可以表示遗弃某人或某物。这个词通常带有彻底离开、不再继续的语气。</div>
+            <div class="example">
+              <div class="example-en">They abandoned the plan after the budget was cut.</div>
+              <div class="example-zh">预算削减后，他们放弃了这个计划。</div>
+            </div>
+            <div class="chip-row">
+              <span class="chip">abandon hope</span>
+              <span class="chip">abandon a plan</span>
+              <span class="chip">abandon a vehicle</span>
+            </div>
+            <div class="note"><span>✦</span><span>与 <b>give up</b> 相比，abandon 更强调彻底离开或不再承担责任。</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const inputText = document.getElementById('inputText');
+    const resultArea = document.getElementById('resultArea');
+    const modeBadge = document.getElementById('modeBadge');
+    const pinButton = document.getElementById('pinButton');
+
+    const dictionaryResult = `
+      <div class="word-row">
+        <div>
+          <div class="word">abandon</div>
+          <div class="phonetic">/əˈbændən/</div>
+          <div class="pos">verb · 动词</div>
+        </div>
+      </div>
+      <div class="meaning">
+        <div class="meaning-title"><span>1</span> 常用含义</div>
+        <div class="meaning-text">放弃某个计划、尝试或责任，也可以表示遗弃某人或某物。这个词通常带有彻底离开、不再继续的语气。</div>
+        <div class="example">
+          <div class="example-en">They abandoned the plan after the budget was cut.</div>
+          <div class="example-zh">预算削减后，他们放弃了这个计划。</div>
+        </div>
+        <div class="chip-row">
+          <span class="chip">abandon hope</span>
+          <span class="chip">abandon a plan</span>
+          <span class="chip">abandon a vehicle</span>
+        </div>
+        <div class="note"><span>✦</span><span>与 <b>give up</b> 相比，abandon 更强调彻底离开或不再承担责任。</span></div>
+      </div>`;
+
+    function showResult() {
+      const value = inputText.value.trim();
+      if (!value) {
+        modeBadge.textContent = '等待输入';
+        resultArea.innerHTML = '<div class="empty">粘贴一个单词或段落，译文会显示在这里。</div>';
+        return;
+      }
+
+      const isChinese = /[\u3400-\u9fff]/.test(value);
+      const isParagraph = /\s/.test(value) || /[.!?。！？]/.test(value);
+      modeBadge.textContent = isParagraph ? (isChinese ? '中译英' : '英译中') : (isChinese ? '中文词典' : '英文词典');
+
+      if (value.toLowerCase() === 'abandon') {
+        resultArea.innerHTML = dictionaryResult;
+        return;
+      }
+
+      if (!isParagraph && isChinese) {
+        resultArea.innerHTML = `
+          <div class="word-row"><div><div class="word">${value}</div><div class="phonetic">中文词语</div><div class="pos">词典模式</div></div></div>
+          <div class="meaning"><div class="meaning-title"><span>1</span> 英文对应</div><div class="meaning-text">这里将显示该词语的英文释义、词性、例句和语境差异。</div></div>`;
+        return;
+      }
+
+      const translation = isChinese ? 'This is a sample English translation for the text you entered.' : '这是针对当前输入内容生成的中文整句译文。';
+      resultArea.innerHTML = `<div class="meaning"><div class="meaning-title"><span>↗</span> 完整译文</div><div class="meaning-text">${translation}</div></div>`;
+    }
+
+    document.getElementById('translateButton').addEventListener('click', showResult);
+    inputText.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') showResult();
+    });
+
+    document.getElementById('clearButton').addEventListener('click', () => {
+      inputText.value = '';
+      showResult();
+      inputText.focus();
+    });
+
+    document.getElementById('copyButton').addEventListener('click', async () => {
+      const text = resultArea.innerText.trim();
+      if (!text) return;
+      try { await navigator.clipboard.writeText(text); } catch (_) {}
+      const copyButton = document.getElementById('copyButton');
+      copyButton.textContent = '✓ 已复制';
+      copyButton.classList.add('copied');
+      setTimeout(() => {
+        copyButton.textContent = '▣ 复制';
+        copyButton.classList.remove('copied');
+      }, 1200);
+    });
+
+    pinButton.addEventListener('click', () => {
+      const active = pinButton.classList.toggle('active');
+      pinButton.title = active ? '已置顶' : '点击置顶';
+      pinButton.setAttribute('aria-label', active ? '取消置顶' : '置顶窗口');
+    });
+  </script>
+</body>
+</html>
