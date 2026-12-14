@@ -2,3 +2,7 @@
 Thumbs.db
 dist/
 *.zip
+.vs/
+bin/
+obj/
+outputs/

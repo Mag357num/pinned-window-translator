@@ -1,4 +1,4 @@
-name: Package and release
+name: Build and release
 
 on:
   push:
@@ -13,37 +13,43 @@ permissions:
 
 jobs:
   package:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
 
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Validate HTML entry point
-        shell: bash
-        run: |
-          test -s src/index.html
-          grep -q '<!doctype html>' src/index.html
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
 
-      - name: Create release package
-        shell: bash
+      - name: Validate source
+        shell: pwsh
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          mkdir -p dist/pinned-window-translator
-          cp src/index.html dist/pinned-window-translator/index.html
-          cp README.md dist/pinned-window-translator/README.md
-          PACKAGE_VERSION="$version" python - <<'PY'
-          import os
-          from pathlib import Path
-          from zipfile import ZIP_DEFLATED, ZipFile
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path 'src/index.html')) { throw 'Missing HTML preview entry point.' }
+          if (-not (Select-String -Path 'src/index.html' -Pattern '<!doctype html>' -SimpleMatch)) { throw 'HTML preview entry point is invalid.' }
+          if (-not (Test-Path 'app/PinnedWindowTranslator.Desktop/PinnedWindowTranslator.Desktop.csproj')) { throw 'Missing desktop project.' }
 
-          package_dir = Path("dist/pinned-window-translator")
-          archive = Path(f"pinned-window-translator-{os.environ['PACKAGE_VERSION']}.zip")
-          with ZipFile(archive, "w", ZIP_DEFLATED) as zip_file:
-              for path in sorted(package_dir.rglob("*")):
-                  if path.is_file():
-                      zip_file.write(path, path.relative_to("dist").as_posix())
-          PY
+      - name: Publish Windows desktop app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $publishDir = Join-Path $PWD 'dist/pinned-window-translator'
+          dotnet publish app/PinnedWindowTranslator.Desktop/PinnedWindowTranslator.Desktop.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=None `
+            --output $publishDir
+          Copy-Item README.md (Join-Path $publishDir 'README.md')
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          Compress-Archive -Path (Join-Path $publishDir '*') -DestinationPath "pinned-window-translator-$version.zip" -Force
+          if (-not (Test-Path "pinned-window-translator-$version.zip")) { throw 'Package was not created.' }
+          if (-not (Test-Path (Join-Path $publishDir 'PinnedWindowTranslator.exe'))) { throw 'Desktop executable was not created.' }
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
@@ -56,10 +62,14 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
+        shell: pwsh
         run: |
-          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" pinned-window-translator-*.zip               --repo "${GITHUB_REPOSITORY}"               --clobber
-          else
-            gh release create "${GITHUB_REF_NAME}" pinned-window-translator-*.zip               --repo "${GITHUB_REPOSITORY}"               --title "Pinned Window Translator ${GITHUB_REF_NAME}"               --generate-notes
-          fi
+          $ErrorActionPreference = 'Stop'
+          $package = (Get-ChildItem -Path $PWD -Filter 'pinned-window-translator-*.zip' | Select-Object -First 1).FullName
+          gh release view $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME $package --repo $env:GITHUB_REPOSITORY --clobber
+          } else {
+            gh release create $env:GITHUB_REF_NAME $package --repo $env:GITHUB_REPOSITORY --title "Pinned Window Translator $env:GITHUB_REF_NAME" --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
