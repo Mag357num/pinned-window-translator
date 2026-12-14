@@ -28,4 +28,4 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-Release 包内包含 `src/index.html` 和本说明文件，可以直接用浏览器打开 HTML 文件进行预览。
+Release 包内包含压缩包根目录的 `index.html` 和本说明文件，可以直接用浏览器打开 HTML 文件进行预览。
